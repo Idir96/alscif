@@ -158,6 +158,13 @@ button.kb:hover{filter:brightness(1.08);background-color:transparent}
 #sheet .sec{background:#12142b;color:#fff;font-weight:800;letter-spacing:.07em;font-size:.9em;padding:.2em .5em}
 #sheet .gap{height:.45em}
 #sheet .bad td{background:#fde3e0}
+#sheet .info,#sheet .fx,#sheet .sum{table-layout:fixed}
+#sheet .info td{overflow-wrap:anywhere}
+#sheet .info .lb{width:auto;white-space:normal}
+#sheet .sum td{width:auto}
+#sheet .cols{align-items:start}#sheet .sum b{min-height:1.3em}
+#sheet .fx td,#sheet .fx th{overflow-wrap:anywhere}
+#sheet .fx th{white-space:normal}
 #sheet .sg td{height:15mm;vertical-align:top}
 #sheet .cols{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
 #sheet .sum td{text-align:center;background:#e4f6ef}
@@ -183,6 +190,16 @@ button.kb:hover{filter:brightness(1.08);background-color:transparent}
 #login{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}
 #login .lg{width:100%;max-width:380px}
 body.locked main,body.locked .top{display:none}
+
+.adm{width:100%}.adm td,.adm th{padding:6px 8px;text-align:left;vertical-align:middle}.adm th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:760px){.adm thead{display:none}.adm,.adm tbody{display:block}
+ .adm tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surf2);border-radius:16px;padding:12px;margin-bottom:10px}
+ .adm td{padding:0;display:block;min-width:0}
+ .adm td::before{content:attr(data-label);display:block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+ .adm td .in{min-width:0!important;width:100%;background:var(--surf)}
+ .adm td[data-label="Nom"],.adm td.x{grid-column:1/-1}.adm td.x::before{display:none}.adm td.x button{width:100%}
+ .adm td input[type=checkbox]{width:22px;height:22px}}
+@media (max-width:480px){#status{display:none}.brand{gap:8px}}
 </style></head><body>
 
 <div class="top">
@@ -362,7 +379,7 @@ function renderSheetOps(){
   const r=R(),K=kindOf(r),n2=K.id==='n2',c=compute(r),i=r.info,e=esc;
   const pair=(a,b,c2,d)=>`<tr><td class="lb">${a}</td><td>${b}</td><td class="lb">${c2}</td><td>${d}</td></tr>`;
   let h=sheetHead(r)+'<div class="gap"></div>';
-  h+=`<table>`+pair('Date',fmtDate(i.date),'FSR No.',e(c.fsr))+pair('Client',e(i.client),K.unitLabel,e(i.unit))+pair('Client Rep',e(i.clientRep),'Alscif Rep',e(i.alscifRep))+pair('Type of Job',e(i.type),'Job Description',e(i.desc))+pair('Well / Rig',e(i.well),'Well Type',e(i.wellType))+pair('Location',e(i.location),'Contract #',e(i.contract))+pair('Shift',e(i.shift),'Kilométrage (km)',e(i.km))+pair('Start / End',e(c.start)+(c.end?' → '+e(c.end):''),'Operation Time',e(c.op))+`</table><div class="gap"></div>`;
+  h+=`<table class="info"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:16%"><col style="width:34%"></colgroup>`+pair('Date',fmtDate(i.date),'FSR No.',e(c.fsr))+pair('Client',e(i.client),K.unitLabel,e(i.unit))+pair('Client Rep',e(i.clientRep),'Alscif Rep',e(i.alscifRep))+pair('Type of Job',e(i.type),'Job Description',e(i.desc))+pair('Well / Rig',e(i.well),'Well Type',e(i.wellType))+pair('Location',e(i.location),'Contract #',e(i.contract))+pair('Shift',e(i.shift),'Kilométrage (km)',e(i.km))+pair('Start / End',e(c.start)+(c.end?' → '+e(c.end):''),'Operation Time',e(c.op))+`</table><div class="gap"></div>`;
   const T=n2?[['Total N2 (L)',c.o.vol],['Max N2 rate (l/min)',c.o.rate],['Max CP (psi)',c.o.cp],['Pumping time',c.o.pt],['Cooldown LN2 (L)',c.o.cool]]:[['Total volume (bbl)',c.o.vol],['Max rate (bbl/min)',c.o.rate],['Max CP (psi)',c.o.cp],['Pumping time',c.o.pt],['Fluids',c.o.nf]];
   h+=`<table class="sum"><tr>${T.map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
   const has=x=>Object.values(x).some(v=>String(v).trim()!=='');
@@ -372,12 +389,12 @@ function renderSheetOps(){
   st.forEach(o=>{const x=o.x,rw=c.rows[o.k]||{};h+=`<tr><td>${e(x.type)||'&nbsp;'}</td><td class="c">${e(x.start)}</td><td class="c">${e(rw.dur)}</td>${n2?'':`<td>${e(x.fluid)}</td>`}<td class="n">${e(x.rate)}</td><td class="n">${e(x.cp)}</td><td class="n">${e(rw.vol)}</td><td>${e(x.note)}</td></tr>`});
   h+=`</table><div class="gap"></div>`;
   const nz=(a,m)=>{const f=(a||[]).filter(x=>Object.values(x).some(v=>String(v).trim()!==''));while(f.length<m)f.push({});return f};
-  fixN2(r);const pr=nz(r.products.map((x,k)=>n2&&k===0?{...x,qty:c.o.ln2}:x),3),eq=nz(r.equip,3),cr=nz(r.crew,3),pb=nz(r.problems,2);
-  h+=`<div class="cols"><table><tr><td class="sec" colspan="3">FLUIDS PUMPED</td></tr>${c.totHtml.replace(/^<table>.*?<tbody>/,'').replace(/<\/tbody><\/table>$/,'').replace(/<td class="note"/g,'<td')}</table>
-   <table><tr><td class="sec" colspan="3">PRODUCTS USED</td></tr><tr><th>Product</th><th>UM</th><th>Qty</th></tr>${pr.map(x=>`<tr><td>${e(x.product)||'&nbsp;'}</td><td class="c">${e(um(x.product))}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table></div><div class="gap"></div>`;
-  h+=`<div class="cols"><table><tr><td class="sec" colspan="2">EQUIPMENT</td></tr><tr><th>Equipment</th><th>Qty</th></tr>${eq.map(x=>`<tr><td>${e(x.name)||'&nbsp;'}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table>
-   <table><tr><td class="sec" colspan="3">CREW</td></tr><tr><th>ID</th><th>Role</th><th>Name</th></tr>${cr.map(x=>`<tr><td>${e(x.id)||'&nbsp;'}</td><td>${e(x.role)}</td><td>${e(crewName(x.id))}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL CREW</td><td><b>${c.crewN}</b></td></tr></table></div><div class="gap"></div>`;
-  h+=`<table><tr><td class="sec" colspan="5">PROBLEMS / NPT / REMARKS</td></tr><tr><th>Category</th><th>Description</th><th>Dur. (min)</th><th>Status</th><th>Action taken</th></tr>${pb.map(x=>`<tr><td>${e(x.cat)||'&nbsp;'}</td><td>${e(x.desc)}</td><td class="n">${e(x.dur)}</td><td>${e(x.status)}</td><td>${e(x.action)}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL NPT</td><td colspan="3"><b>${e(c.nptTxt)}</b></td></tr>
+  fixN2(r);const pr=nz(r.products.map((x,k)=>n2&&k===0?{...x,qty:c.o.ln2}:x),3),eq=nz(r.equip,4),cr=nz(r.crew,3),pb=nz(r.problems,2);
+  h+=`<div class="cols"><table class="fx"><colgroup><col style="width:50%"><col style="width:22%"><col style="width:28%"></colgroup><tr><td class="sec" colspan="3">FLUIDS PUMPED</td></tr>${c.totHtml.replace(/^<table>/,'').replace(/<\/table>$/,'').replace(/<\/?(thead|tbody)>/g,'').replace(/<td colspan="3" class="note">[^<]*<\/td>/,'<td colspan="3">&nbsp;</td>')}${'<tr><td>&nbsp;</td><td></td><td></td></tr>'.repeat(Math.max(0,4-(c.totHtml.match(/<tr>/g)||[]).length))}</table>
+   <table class="fx"><colgroup><col style="width:58%"><col style="width:14%"><col style="width:28%"></colgroup><tr><td class="sec" colspan="3">PRODUCTS USED</td></tr><tr><th>Product</th><th>UM</th><th>Qty</th></tr>${pr.map(x=>`<tr><td>${e(x.product)||'&nbsp;'}</td><td class="c">${e(um(x.product))}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table></div><div class="gap"></div>`;
+  h+=`<div class="cols"><table class="fx"><colgroup><col style="width:78%"><col style="width:22%"></colgroup><tr><td class="sec" colspan="2">EQUIPMENT</td></tr><tr><th>Equipment</th><th>Qty</th></tr>${eq.map(x=>`<tr><td>${e(x.name)||'&nbsp;'}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table>
+   <table class="fx"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:50%"></colgroup><tr><td class="sec" colspan="3">CREW</td></tr><tr><th>ID</th><th>Role</th><th>Name</th></tr>${cr.map(x=>`<tr><td>${e(x.id)||'&nbsp;'}</td><td>${e(x.role)}</td><td>${e(crewName(x.id))}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL CREW</td><td><b>${c.crewN}</b></td></tr></table></div><div class="gap"></div>`;
+  h+=`<table class="fx"><colgroup><col style="width:18%"><col style="width:34%"><col style="width:10%"><col style="width:14%"><col style="width:24%"></colgroup><tr><td class="sec" colspan="5">PROBLEMS / NPT / REMARKS</td></tr><tr><th>Category</th><th>Description</th><th>Dur. (min)</th><th>Status</th><th>Action taken</th></tr>${pb.map(x=>`<tr><td>${e(x.cat)||'&nbsp;'}</td><td>${e(x.desc)}</td><td class="n">${e(x.dur)}</td><td>${e(x.status)}</td><td>${e(x.action)}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL NPT</td><td colspan="3"><b>${e(c.nptTxt)}</b></td></tr>
    <tr><td class="lb">Job Result</td><td>${e(r.result)}</td><td class="lb">HSE</td><td colspan="2">${e(r.hse)}</td></tr><tr><td class="lb">General Remarks</td><td colspan="4" style="height:9mm;vertical-align:top">${e(r.remarks)}</td></tr></table><div class="gap"></div>`;
   h+=`<table class="sg"><tr><td style="width:50%"><b>Client Representative</b><br>Name: ${e(i.clientRep)}<br>Signature &amp; stamp:</td><td><b>Alscif Supervisor</b><br>Name: ${e(i.alscifRep)}<br>Signature &amp; stamp:</td></tr></table>`;
   $('#sheet').innerHTML=h;fitSheet()}
@@ -500,7 +517,7 @@ function renderSheet(){
   const r=R(),c=compute(r),i=r.info,u=i.weightUnit||'kg',e=esc;
   const pair=(a,b,c2,d)=>`<tr><td class="lb">${a}</td><td>${b}</td><td class="lb">${c2}</td><td>${d}</td></tr>`;
   let h=`<table class="hd"><tr><td rowspan="1" style="width:22%"><img src="${LOGO}" alt="ALSCIF"></td><td class="co">Société algérienne de Stimulation, Cimentation et Fracturation des puits pétroliers<br><span>Société par actions au capital de 1 250 000 DA<br>(100% Filiale ENSP Spa)</span></td><td style="width:22%;font-weight:600">Code : ${e(codeOf(r))}<br><br>Date : ${e(db.hdr.date)}</td></tr><tr><td colspan="3" class="tt">${kindOf(r).title}</td></tr></table><div class="gap"></div>`;
-  h+=`<table>`+
+  h+=`<table class="info"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:16%"><col style="width:34%"></colgroup>`+
    pair('Date',fmtDate(i.date),'FSR No.',e(fsrOf(r)))+pair('Client',e(i.client),'CT Unit',e(i.ctUnit))+
    pair('Client Rep',e(i.clientRep),'String Size',e(i.string))+pair('Alscif Rep',e(i.alscifRep),'Max Pressure (psi)',e(c.maxP))+
    pair('Type of Job',e(i.type),'Job Description',e(i.desc))+pair('Max Pull',e(c.pull),'Total Depth (m)',e(c.depth))+
@@ -517,13 +534,13 @@ function renderSheet(){
   const bha=r.bha.map((v,k)=>`<td><b>${k+1}.</b> ${e(v)}</td>`);
   h+=`<table><tr><td class="sec" colspan="6">BHA (de haut en bas)</td></tr><tr>${bha.slice(0,6).join('')}</tr><tr>${bha.slice(6).join('')}</tr></table><div class="gap"></div>`;
   const nz=(a,k,m)=>{const f=a.filter(x=>Object.values(x).some(v=>String(v).trim()!==''));while(f.length<m)f.push({});return f};
-  const fl=nz(r.fluids,0,3),pr=nz(r.products,0,3),eq=nz(r.equip,0,3),cr=nz(r.crew,0,3);
-  h+=`<div class="cols"><table><tr><td class="sec" colspan="2">FLUIDS PUMPED</td></tr><tr><th>Fluid</th><th>Vol (m³)</th></tr>${fl.map(x=>`<tr><td>${e(x.fluid)||'&nbsp;'}</td><td class="n">${e(x.vol)}</td></tr>`).join('')}<tr><td class="lb">TOTAL</td><td class="n"><b>${e(c.volTotal)}</b></td></tr></table>
-   <table><tr><td class="sec" colspan="3">PRODUCTS USED</td></tr><tr><th>Product</th><th>UM</th><th>Qty</th></tr>${pr.map(x=>`<tr><td>${e(x.product)||'&nbsp;'}</td><td class="c">${e(um(x.product))}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table></div><div class="gap"></div>`;
-  h+=`<div class="cols"><table><tr><td class="sec" colspan="2">EQUIPMENT</td></tr><tr><th>Equipment</th><th>Qty</th></tr>${eq.map(x=>`<tr><td>${e(x.name)||'&nbsp;'}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table>
-   <table><tr><td class="sec" colspan="3">CREW</td></tr><tr><th>ID</th><th>Role</th><th>Name</th></tr>${cr.map(x=>`<tr><td>${e(x.id)||'&nbsp;'}</td><td>${e(x.role)}</td><td>${e(crewName(x.id))}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL CREW</td><td><b>${c.crewN}</b></td></tr></table></div><div class="gap"></div>`;
+  const fl=nz(r.fluids,0,3),pr=nz(r.products,0,4),eq=nz(r.equip,0,4),cr=nz(r.crew,0,3);
+  h+=`<div class="cols"><table class="fx"><colgroup><col style="width:78%"><col style="width:22%"></colgroup><tr><td class="sec" colspan="2">FLUIDS PUMPED</td></tr><tr><th>Fluid</th><th>Vol (m³)</th></tr>${fl.map(x=>`<tr><td>${e(x.fluid)||'&nbsp;'}</td><td class="n">${e(x.vol)}</td></tr>`).join('')}<tr><td class="lb">TOTAL</td><td class="n"><b>${e(c.volTotal)}</b></td></tr></table>
+   <table class="fx"><colgroup><col style="width:58%"><col style="width:14%"><col style="width:28%"></colgroup><tr><td class="sec" colspan="3">PRODUCTS USED</td></tr><tr><th>Product</th><th>UM</th><th>Qty</th></tr>${pr.map(x=>`<tr><td>${e(x.product)||'&nbsp;'}</td><td class="c">${e(um(x.product))}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table></div><div class="gap"></div>`;
+  h+=`<div class="cols"><table class="fx"><colgroup><col style="width:78%"><col style="width:22%"></colgroup><tr><td class="sec" colspan="2">EQUIPMENT</td></tr><tr><th>Equipment</th><th>Qty</th></tr>${eq.map(x=>`<tr><td>${e(x.name)||'&nbsp;'}</td><td class="n">${e(x.qty)}</td></tr>`).join('')}</table>
+   <table class="fx"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:50%"></colgroup><tr><td class="sec" colspan="3">CREW</td></tr><tr><th>ID</th><th>Role</th><th>Name</th></tr>${cr.map(x=>`<tr><td>${e(x.id)||'&nbsp;'}</td><td>${e(x.role)}</td><td>${e(crewName(x.id))}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL CREW</td><td><b>${c.crewN}</b></td></tr></table></div><div class="gap"></div>`;
   const pb=nz(r.problems,0,2);
-  h+=`<table><tr><td class="sec" colspan="5">PROBLEMS / NPT / REMARKS</td></tr><tr><th>Category</th><th>Description</th><th>Dur. (min)</th><th>Status</th><th>Action taken</th></tr>${pb.map(x=>`<tr><td>${e(x.cat)||'&nbsp;'}</td><td>${e(x.desc)}</td><td class="n">${e(x.dur)}</td><td>${e(x.status)}</td><td>${e(x.action)}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL NPT</td><td colspan="3"><b>${e(c.nptTxt)}</b></td></tr>
+  h+=`<table class="fx"><colgroup><col style="width:18%"><col style="width:34%"><col style="width:10%"><col style="width:14%"><col style="width:24%"></colgroup><tr><td class="sec" colspan="5">PROBLEMS / NPT / REMARKS</td></tr><tr><th>Category</th><th>Description</th><th>Dur. (min)</th><th>Status</th><th>Action taken</th></tr>${pb.map(x=>`<tr><td>${e(x.cat)||'&nbsp;'}</td><td>${e(x.desc)}</td><td class="n">${e(x.dur)}</td><td>${e(x.status)}</td><td>${e(x.action)}</td></tr>`).join('')}<tr><td class="lb" colspan="2">TOTAL NPT</td><td colspan="3"><b>${e(c.nptTxt)}</b></td></tr>
    <tr><td class="lb">Job Result</td><td>${e(r.result)}</td><td class="lb">HSE</td><td colspan="2">${e(r.hse)}</td></tr><tr><td class="lb">General Remarks</td><td colspan="4" style="height:9mm;vertical-align:top">${e(r.remarks)}</td></tr></table><div class="gap"></div>`;
   h+=`<table class="sg"><tr><td style="width:50%"><b>Client Representative</b><br>Name: ${e(i.clientRep)}<br>Signature &amp; stamp:</td><td><b>Alscif CT Supervisor</b><br>Name: ${e(i.alscifRep)}<br>Signature &amp; stamp:</td></tr></table>`;
   $('#sheet').innerHTML=h;fitSheet()}
@@ -635,7 +652,7 @@ function show(){let v=location.hash.slice(1);if(!V.includes(v))v='rapport';
 window.addEventListener('hashchange',show);
 
 /* ================= CLOUD SYNC (Supabase) ================= */
-const APP_VER='2026-12-24.1';
+const APP_VER='2026-12-25.2';
 const SB='https://ozdxyzrotbyuwckbqbnz.supabase.co',SBK='sb_publishable_bcMMfKdigCUWwHpzHEVKHA_CYUgZ7s7';
 const SK='alscif_sync_v1';
 let S=null;try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
@@ -782,7 +799,7 @@ function renderAdmin(){
   const cnt={};db.reports.forEach(r=>{const o=r.owner||S.id;cnt[o]=(cnt[o]||0)+1});
   const rs=db.reports.filter(r=>r.owner||!isBlank(r)).sort((a,b)=>(b.upd||0)-(a.upd||0)).filter(r=>!admQ||[fsrOf(r),r.info.well,r.info.client,r.info.date,names[r.owner||S.id],r.owner].join(' ').toLowerCase().includes(admQ.toLowerCase()));
   $('#v-admin').innerHTML=`<section class="card">${H2('shield',3,'Employés et accès','<span class="hint">ID + PIN de 4 chiffres</span>')}
-   <div class="tw"><table class="cardtbl"><thead><tr><th>ID</th><th>Nom</th><th>Rôle</th><th>Nouveau PIN</th><th>Admin</th><th>Actif</th><th></th><th>Rapports</th></tr></thead><tbody>
+   <div class="tw"><table class="adm"><thead><tr><th>ID</th><th>Nom</th><th>Rôle</th><th>Nouveau PIN</th><th>Admin</th><th>Actif</th><th></th><th>Rapports</th></tr></thead><tbody>
    ${W.concat(S.newW||[]).map((w,i)=>`<tr data-w="${i}"><td data-label="ID"><input class="in" data-wf="id" value="${esc(w.id)}" ${w.fixed!==false&&w.id&&!w._new?'readonly':''} style="min-width:70px"></td><td data-label="Nom"><input class="in" data-wf="name" value="${esc(w.name)}" style="min-width:150px"></td><td data-label="Rôle"><input class="in" data-wf="role" list="dl-roles" value="${esc(w.role||'')}"></td><td data-label="Nouveau PIN"><input class="in" data-wf="pin" inputmode="numeric" maxlength="8" placeholder="${w._new?'obligatoire':'inchangé'}" style="min-width:90px"></td><td data-label="Admin"><input type="checkbox" data-wf="admin" ${w.is_admin?'checked':''}></td><td data-label="Actif"><input type="checkbox" data-wf="active" ${w.active!==false?'checked':''}></td><td class="x"><button data-act="savew" data-i="${i}">Enregistrer</button></td><td data-label="Rapports">${cnt[w.id]||0}</td></tr>`).join('')}</tbody></table></div>
    <div class="row" style="margin-top:12px"><button data-act="addw">${ic('plus')}Employé</button><span class="note" id="adm-msg"></span></div></section>
   <section class="card" style="margin-top:16px">${H2('sliders',4,'Listes pour tout le monde')}<p class="note" style="margin-top:-6px">Modifie les listes dans l’onglet Listes, puis publie-les: tous les employés les reçoivent à leur prochaine synchro.</p>
