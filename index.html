@@ -418,13 +418,15 @@ function compute(r){
   const mx=(ks,tst)=>{const v=[];r.log.forEach(x=>{if(!!isT(x)!==!!tst&&(ks.includes('cirp')||ks.includes('whp')))return;ks.forEach(k=>{const n=num(x&&x[k]);if(n!=null)v.push(n)})});return v.length?Math.max(...v):''};
   const volV=r.fluids.map(x=>num(x.vol)).filter(v=>v!=null);
   const n2v=r.fluids.filter(x=>/^\s*(ln2|n2|nitrog|azot)/i.test(x.fluid||'')).map(x=>num(x.vol)).filter(v=>v!=null);
+  const pgv_=r.fluids.filter(x=>!/^\s*(ln2|n2|nitrog|azot)/i.test(x.fluid||'')).map(x=>num(x.vol)).filter(v=>v!=null);
+  const pgv=pgv_.length?+(pgv_.reduce((a,b)=>a+b,0)*6.28981).toFixed(1):'';
   const n2Fl=n2v.length?+(n2v.reduce((a,b)=>a+b,0).toFixed(3)):'';
   const npt=r.problems.reduce((s,x)=>s+(num(x.dur)||0),0);
   const ct=(r.info.ctUnit||'').trim();
   let fsr='';const d=r.info.date;
   if(d&&ct){const [y,m,dd]=d.split('-');fsr=(db.hdr.fsrFmt||DEF_HDR.fsrFmt).replace(/\{DD\}/gi,dd).replace(/\{MM\}/gi,m).replace(/\{YYYY\}/gi,y).replace(/\{YY\}/gi,y.slice(2)).replace(/\{UNIT\}/gi,ct.slice(-2)).replace(/\{CT\}/gi,ct)}
   const ids=r.crew.filter(x=>String(x.id||'').trim()!=='').length;
-  return {op:op==null?'':hm(op),start,end,depth:mx(['depth']),cirp:mx(['cirp']),whp:mx(['whp']),n2:mx(['n2']),fluid:mx(['fluid']),maxP:mx(['cirp','whp']),testP:mx(['cirp','whp'],true),pull:mx(['wOut']),vn2:n2Fl,vfl:rows.length>1?vfl:'',weight:mx(['wIn','wOut']),
+  return {op:op==null?'':hm(op),start,end,depth:mx(['depth']),cirp:mx(['cirp']),whp:mx(['whp']),n2:mx(['n2']),fluid:mx(['fluid']),maxP:mx(['cirp','whp']),testP:mx(['cirp','whp'],true),pull:mx(['wOut']),vn2:n2Fl,vfl:pgv,weight:mx(['wIn','wOut']),
     volTotal:volV.length?+(volV.reduce((a,b)=>a+b,0).toFixed(3)):'',npt,nptTxt:npt===0?'No NPT':hm(npt),fsr,crewN:ids}}
 const um=p=>{const x=db.lists.products.find(a=>a[0]===p);return x?x[1]:''};
 const crewName=id=>{id=String(id||'').trim();if(!id)return '';const c=db.crew.find(x=>String(x.id)===id);return c?c.name:'ID inconnu'};
@@ -471,7 +473,7 @@ function renderReport(){
    ${F('Kilométrage (km)',I('info.km',{t:'number'}))}
    ${C('c-start','Start Time')}${C('c-end','End Time')}${C('c-op','Operation Time')}${C('c-depth','Total Depth (m)')}
   </div></section>`;
-  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · volume N2 = somme des lignes N2/LN2 de Fluids pumped · les lignes dont l’événement contient « test » comptent comme Test pressure, pas dans les max</span>')}<div class="tiles">
+  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · volumes N2 et liquide = somme de Fluids pumped (m³; liquide converti en bbl) · les lignes dont l’événement contient « test » comptent comme Test pressure, pas dans les max</span>')}<div class="tiles">
    <div class="tile"><small>Max Depth (m)</small><b id="s-depth"></b></div>
    <div class="tile"><small>Max CIRP (psi)</small><b id="s-cirp"></b></div>
    <div class="tile"><small>Max WHP (psi)</small><b id="s-whp"></b></div>
@@ -657,7 +659,7 @@ function show(){let v=location.hash.slice(1);if(!V.includes(v))v='rapport';
 window.addEventListener('hashchange',show);
 
 /* ================= CLOUD SYNC (Supabase) ================= */
-const APP_VER='2026-12-29.2';
+const APP_VER='2026-12-29.3';
 const SB='https://ozdxyzrotbyuwckbqbnz.supabase.co',SBK='sb_publishable_bcMMfKdigCUWwHpzHEVKHA_CYUgZ7s7';
 const SK='alscif_sync_v1';
 let S=null;try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
