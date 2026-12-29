@@ -268,7 +268,7 @@ const DEF_HDR={code:'STM -07-b',date:'Août 2024',fsrFmt:'ALS-STM-{DD}{MM}{YY}-{
 const blank=n=>Array.from({length:n},()=>({}));
 function newReport(kind){if(kind&&kind!=='ct')return {id:uid(),created:Date.now(),kind,info:{date:today()},stages:blank(6),products:[{product:kind==='n2'?'Liquid nitrogen (LN2)':''},{},{}],equip:blank(3),crew:blank(4),problems:blank(2),result:'',hse:'',remarks:''};return {id:uid(),created:Date.now(),
   info:{date:today(),weightUnit:'kg'},
-  log:blank(8),bha:Array(12).fill(''),fluids:blank(6),products:blank(6),equip:blank(6),crew:blank(10),problems:blank(4),result:'',hse:'',remarks:''}}
+  log:blank(8),bha:Array(12).fill(''),fluids:blank(6),products:[{product:'Liquid nitrogen (LN2)'},{},{},{},{},{}],equip:blank(6),crew:blank(10),problems:blank(4),result:'',hse:'',remarks:''}}
 function seedReport(){
   const r=newReport();
   r.info={date:'2026-10-24',clientRep:'SAIF',alscifRep:'ZAGHOUAN AHMED',type:'Kick Off (N2)',desc:'Kick off avec N2',ctUnit:'CT-09',string:'1.75"',weightUnit:'kg'};
@@ -452,6 +452,7 @@ const entHTML=(r)=>`<section class="card ent k-${(r&&r.kind)||'ct'}"><div class=
   <div class="bar">${kindOf(r).title}</div></section>`;
 function renderReport(){
   const r=R();if(r.kind&&r.kind!=='ct')return renderOps(r);
+  if(!r.products.some(x=>/(ln2|nitrog)/i.test(x.product||''))&&r.products[0]&&!String(r.products[0].product||'').trim()&&!String(r.products[0].qty||'').trim())r.products[0].product='Liquid nitrogen (LN2)';
   let h=entHTML(r);
   h+=`<div class="row">${newBtns()}<button data-act="dup">${ic('copy')}Dupliquer</button><button data-act="apercu">${ic('eye')}Aperçu A4</button>${standalone?`<button data-act="print">${ic('printer')}Imprimer</button>`:''}<span class="note">Gris = à remplir · Vert = calcul automatique</span></div>`;
   h+=`<section class="card">${H2('info',1,'Job information')}<div class="grid">
@@ -660,7 +661,7 @@ function show(){let v=location.hash.slice(1);if(!V.includes(v))v='rapport';
 window.addEventListener('hashchange',show);
 
 /* ================= CLOUD SYNC (Supabase) ================= */
-const APP_VER='2026-12-29.5';
+const APP_VER='2026-12-29.6';
 const SB='https://ozdxyzrotbyuwckbqbnz.supabase.co',SBK='sb_publishable_bcMMfKdigCUWwHpzHEVKHA_CYUgZ7s7';
 const SK='alscif_sync_v1';
 let S=null;try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
