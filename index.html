@@ -417,12 +417,14 @@ function compute(r){
   const isT=x=>/test/i.test((x&&x.event)||'');
   const mx=(ks,tst)=>{const v=[];r.log.forEach(x=>{if(!!isT(x)!==!!tst&&(ks.includes('cirp')||ks.includes('whp')))return;ks.forEach(k=>{const n=num(x&&x[k]);if(n!=null)v.push(n)})});return v.length?Math.max(...v):''};
   const volV=r.fluids.map(x=>num(x.vol)).filter(v=>v!=null);
+  const n2v=r.fluids.filter(x=>/^\s*(ln2|n2|nitrog|azot)/i.test(x.fluid||'')).map(x=>num(x.vol)).filter(v=>v!=null);
+  const n2Fl=n2v.length?+(n2v.reduce((a,b)=>a+b,0).toFixed(3)):'';
   const npt=r.problems.reduce((s,x)=>s+(num(x.dur)||0),0);
   const ct=(r.info.ctUnit||'').trim();
   let fsr='';const d=r.info.date;
   if(d&&ct){const [y,m,dd]=d.split('-');fsr=(db.hdr.fsrFmt||DEF_HDR.fsrFmt).replace(/\{DD\}/gi,dd).replace(/\{MM\}/gi,m).replace(/\{YYYY\}/gi,y).replace(/\{YY\}/gi,y.slice(2)).replace(/\{UNIT\}/gi,ct.slice(-2)).replace(/\{CT\}/gi,ct)}
   const ids=r.crew.filter(x=>String(x.id||'').trim()!=='').length;
-  return {op:op==null?'':hm(op),start,end,depth:mx(['depth']),cirp:mx(['cirp']),whp:mx(['whp']),n2:mx(['n2']),fluid:mx(['fluid']),maxP:mx(['cirp','whp']),testP:mx(['cirp','whp'],true),pull:mx(['wOut']),vn2:rows.length>1?vn2:'',vfl:rows.length>1?vfl:'',weight:mx(['wIn','wOut']),
+  return {op:op==null?'':hm(op),start,end,depth:mx(['depth']),cirp:mx(['cirp']),whp:mx(['whp']),n2:mx(['n2']),fluid:mx(['fluid']),maxP:mx(['cirp','whp']),testP:mx(['cirp','whp'],true),pull:mx(['wOut']),vn2:n2Fl,vfl:rows.length>1?vfl:'',weight:mx(['wIn','wOut']),
     volTotal:volV.length?+(volV.reduce((a,b)=>a+b,0).toFixed(3)):'',npt,nptTxt:npt===0?'No NPT':hm(npt),fsr,crewN:ids}}
 const um=p=>{const x=db.lists.products.find(a=>a[0]===p);return x?x[1]:''};
 const crewName=id=>{id=String(id||'').trim();if(!id)return '';const c=db.crew.find(x=>String(x.id)===id);return c?c.name:'ID inconnu'};
@@ -469,12 +471,12 @@ function renderReport(){
    ${F('Kilométrage (km)',I('info.km',{t:'number'}))}
    ${C('c-start','Start Time')}${C('c-end','End Time')}${C('c-op','Operation Time')}${C('c-depth','Total Depth (m)')}
   </div></section>`;
-  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · les lignes dont l’événement contient « test » comptent comme Test pressure, pas dans les max</span>')}<div class="tiles">
+  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · volume N2 = somme des lignes N2/LN2 de Fluids pumped · les lignes dont l’événement contient « test » comptent comme Test pressure, pas dans les max</span>')}<div class="tiles">
    <div class="tile"><small>Max Depth (m)</small><b id="s-depth"></b></div>
    <div class="tile"><small>Max CIRP (psi)</small><b id="s-cirp"></b></div>
    <div class="tile"><small>Max WHP (psi)</small><b id="s-whp"></b></div>
    <div class="tile"><small>Test pressure (psi)</small><b id="s-testP"></b></div>
-   <div class="tile"><small>Max Volume N2 (m³)</small><b id="s-vn2"></b></div>
+   <div class="tile"><small>N2 / LN2 volume (m³)</small><b id="s-vn2"></b></div>
    <div class="tile"><small>Max Volume PPG (bbl)</small><b id="s-vfl"></b></div>
    <div class="tile"><small>Max Weight</small><b id="s-weight"></b></div></div></section>`;
   const lbl=['Time','Depth (m)','CIRP (psi)','WHP (psi)','Fluid (bbl/min)','N2 (l/min)','Weight In','Weight Out','Fluid Type','Event'];
@@ -527,7 +529,7 @@ function renderSheet(){
    pair('Well / Rig',e(i.well),'Well Type',e(i.wellType))+pair('Location',e(i.location),'Contract #',e(i.contract))+
    pair('Shift',e(i.shift),'Kilométrage (km)',e(i.km))+pair('Start / End',e(c.start)+(c.end?' → '+e(c.end):''),'Operation Time',e(c.op))+
    `</table><div class="gap"></div>`;
-  h+=`<table class="sum"><tr>${[['Max Depth (m)',c.depth],['Max CIRP (psi)',c.cirp],['Max WHP (psi)',c.whp],['Test Pressure (psi)',c.testP],['Max Vol. N2 (m³)',c.vn2],['Max Vol. PPG (bbl)',c.vfl],['Max Weight',c.weight]].map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
+  h+=`<table class="sum"><tr>${[['Max Depth (m)',c.depth],['Max CIRP (psi)',c.cirp],['Max WHP (psi)',c.whp],['Test Pressure (psi)',c.testP],['N2 / LN2 Vol. (m³)',c.vn2],['Max Vol. PPG (bbl)',c.vfl],['Max Weight',c.weight]].map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
   let rows=r.log.filter(x=>x&&(x.time||hasData(x)));
   const nr=Math.max(rows.length,10);
   h+=`<table><tr><td class="sec" colspan="10">JOB LOG</td></tr><tr><th>Time</th><th>Depth (m)</th><th>CIRP (psi)</th><th>WHP (psi)</th><th>Fluid (bbl/min)</th><th>N2 (l/min)</th><th>W. In</th><th>W. Out</th><th>Fluid</th><th style="width:100%">Events / Job Details</th></tr>`;
@@ -655,7 +657,7 @@ function show(){let v=location.hash.slice(1);if(!V.includes(v))v='rapport';
 window.addEventListener('hashchange',show);
 
 /* ================= CLOUD SYNC (Supabase) ================= */
-const APP_VER='2026-12-29.1';
+const APP_VER='2026-12-29.2';
 const SB='https://ozdxyzrotbyuwckbqbnz.supabase.co',SBK='sb_publishable_bcMMfKdigCUWwHpzHEVKHA_CYUgZ7s7';
 const SK='alscif_sync_v1';
 let S=null;try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
