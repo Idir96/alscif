@@ -317,7 +317,7 @@ const codeOf=r=>db.hdr[kindOf(r).code]||db.hdr.code||'';
 const newBtns=()=>`<button class="kb kb-ct" data-act="new" data-kind="ct">${ic('plus')}Coiled Tubing</button><button class="kb kb-n2" data-act="new" data-kind="n2">${ic('plus')}Azote N2</button><button class="kb kb-pump" data-act="new" data-kind="pump">${ic('plus')}Pompage</button>`;
 function computeOps(r,K){
   const n2=K.id==='n2',cool=num(db.hdr.cooldownLpm)||20;
-  let vol=0,cl=0,pt=0,maxR=null,maxCp=null;const tot={},rows=[];
+  let vol=0,cl=0,pt=0,maxR=null,maxCp=null,testCp=null;const tot={},rows=[];
   const vf=v=>n2?Math.round(v):+v.toFixed(1);
   const st=r.stages||[],idx=[];st.forEach((x,i)=>{if(tmin(x.start)!=null)idx.push(i)});
   const durOf={};let opMin=0;
@@ -329,12 +329,13 @@ function computeOps(r,K){
     if(dur!=null&&kd==='c'){v=dur*cool;cl+=v}
     else if(dur!=null&&kd==='p'){v=(rt||0)*dur;vol+=v;pt+=dur;const f=n2?'N2':((x.fluid||'').trim()||'—');const o=tot[f]||(tot[f]={m:0,v:0});o.m+=dur;o.v+=v}
     if(kd==='p'&&rt!=null)maxR=maxR==null?rt:Math.max(maxR,rt);
-    const cp=num(x.cp);if(cp!=null)maxCp=maxCp==null?cp:Math.max(maxCp,cp);
+    const cp=num(x.cp);if(cp!=null){if(/test/i.test(x.note||'')){testCp=testCp==null?cp:Math.max(testCp,cp)}else maxCp=maxCp==null?cp:Math.max(maxCp,cp)}
     rows.push({dur:dur==null?'':hm(dur),vol:v==null?'':vf(v)});
   });
+  const cm=String(r.coolManual==null?'':r.coolManual).trim()!==''?num(r.coolManual):null;const clu=cm!=null?cm:cl;
   const th='<table><thead><tr><th>Fluid</th><th>Time</th><th>Volume ('+(n2?'L':'bbl')+')</th></tr></thead><tbody>'
     +(Object.keys(tot).map(f=>`<tr><td>${esc(f)}</td><td style="font-family:var(--mono)">${hm(tot[f].m)}</td><td style="font-family:var(--mono)"><b>${vf(tot[f].v)}</b></td></tr>`).join('')||'<tr><td colspan="3" class="note">Aucune phase de pompage complète (heure de début, et heure de fin de la dernière phase).</td></tr>')
-    +(n2&&cl?`<tr><td>LN2 cooldown (L)</td><td></td><td style="font-family:var(--mono)"><b>${Math.round(cl)}</b></td></tr>`:'')+'</tbody></table>';
+    +(n2&&clu?`<tr><td>LN2 cooldown (L)${cm!=null?' · entered':''}</td><td></td><td style="font-family:var(--mono)"><b>${Math.round(clu)}</b></td></tr>`:'')+(n2&&(pt||clu)?`<tr><td><b>TOTAL LN2 (L)</b></td><td></td><td style="font-family:var(--mono)"><b>${Math.round((pt?vol:0)+clu)}</b></td></tr>`:'')+'</tbody></table>';
   const ids=(r.crew||[]).filter(x=>String(x.id||'').trim()!=='').length;
   const npt=(r.problems||[]).reduce((s,x)=>s+(num(x.dur)||0),0);
   const unit=(r.info.unit||'').trim();let fsr='';const d=r.info.date;
@@ -342,9 +343,9 @@ function computeOps(r,K){
   const vt=pt?vf(vol):'';
   return {fsr,start:idx.length?st[idx[0]].start:'',end:r.endTime||(idx.length?st[idx[idx.length-1]].start:''),op:idx.length&&opMin?hm(opMin):'',depth:'',npt,nptTxt:npt===0?'No NPT':hm(npt),crewN:ids,rows,totHtml:th,
     sumTxt:vt!==''?vt+(n2?' L N2':' bbl')+' · ':'',
-    o:{ln2:(pt||cl)?Math.round((pt?vol:0)+cl):'',vol:vt,rate:maxR==null?'':maxR,cp:maxCp==null?'':maxCp,pt:pt?hm(pt):'',cool:n2?Math.round(cl):'',nf:Object.keys(tot).length||''}};
+    o:{ln2:(pt||clu)?Math.round((pt?vol:0)+clu):'',vol:vt,rate:maxR==null?'':maxR,cp:maxCp==null?'':maxCp,tcp:testCp==null?'':testCp,pt:pt?hm(pt):'',cool:n2?Math.round(clu):'',nf:Object.keys(tot).length||''}};
 }
-const SHARED_SECTIONS=(r)=>{const n2=r.kind==='n2';return `<div class="two"><section class="card">${H2('drop',2,'Fluids pumped','<span class="hint">calcul automatique depuis le Pumping log</span>')}<div id="o-tot"></div></section><section class="card">${H2('drop',5,'Products used')}<table><thead><tr><th>Product</th><th>UM</th><th>Qty used</th><th></th></tr></thead><tbody>${r.products.map((_,i)=>(n2&&i===0)?`<tr><td><div class="calc">Liquid nitrogen (LN2)</div></td><td><div class="calc um" data-i="${i}" style="min-width:60px"></div></td><td><div class="calc" id="o-ln2" title="Cooldown + total pompé"></div></td><td></td></tr>`:`<tr><td>${I('products.'+i+'.product',{list:'products'})}</td><td><div class="calc um" data-i="${i}" style="min-width:60px"></div></td><td>${I('products.'+i+'.qty',{t:'number'})}</td>${DEL('products',i)}</tr>`).join('')}</tbody></table>${ADD('products','Produit')}${n2?'<p class="note" style="margin-top:8px">LN2 = cooldown + total pompé (calcul automatique).</p>':''}</section></div>
+const SHARED_SECTIONS=(r)=>{const n2=r.kind==='n2';return `<div class="two"><section class="card">${H2('drop',2,'Fluids pumped','<span class="hint">calcul automatique depuis le Pumping log</span>')}<div id="o-tot"></div>${n2?`<div class="grid" style="max-width:340px;margin-top:12px">${F('Cooldown LN2 consommé (L) · vide = auto',I('coolManual',{t:'number'}))}</div>`:''}</section><section class="card">${H2('drop',5,'Products used')}<table><thead><tr><th>Product</th><th>UM</th><th>Qty used</th><th></th></tr></thead><tbody>${r.products.map((_,i)=>(n2&&i===0)?`<tr><td><div class="calc">Liquid nitrogen (LN2)</div></td><td><div class="calc um" data-i="${i}" style="min-width:60px"></div></td><td><div class="calc" id="o-ln2" title="Cooldown + total pompé"></div></td><td></td></tr>`:`<tr><td>${I('products.'+i+'.product',{list:'products'})}</td><td><div class="calc um" data-i="${i}" style="min-width:60px"></div></td><td>${I('products.'+i+'.qty',{t:'number'})}</td>${DEL('products',i)}</tr>`).join('')}</tbody></table>${ADD('products','Produit')}${n2?'<p class="note" style="margin-top:8px">LN2 = N2 pompé + cooldown (calcul automatique).</p>':''}</section></div>
  <div class="two"><section class="card">${H2('tool',6,'Equipment')}<table><thead><tr><th>Equipment</th><th>Qty</th><th></th></tr></thead><tbody>${r.equip.map((_,i)=>`<tr><td>${I('equip.'+i+'.name',{list:'equipment'})}</td><td>${I('equip.'+i+'.qty',{t:'number'})}</td>${DEL('equip',i)}</tr>`).join('')}</tbody></table>${ADD('equip','Équipement')}</section>
  <section class="card">${H2('users',3,'Crew')}<div class="tw"><table><thead><tr><th>ID</th><th>Role</th><th>Name (auto)</th><th></th></tr></thead><tbody>${r.crew.map((_,i)=>`<tr><td>${I('crew.'+i+'.id',{list:'crewid'})}</td><td>${I('crew.'+i+'.role',{list:'roles'})}</td><td><div class="calc cn" data-i="${i}" style="min-width:150px"></div></td>${DEL('crew',i)}</tr>`).join('')}</tbody></table></div>${ADD('crew','Membre')}
  <div class="tot">Total crew <span class="calc" id="c-crew"></span></div></section></div>
@@ -362,7 +363,7 @@ function renderOps(r){
    ${F('Client Rep',I('info.clientRep'))}${F('Alscif Rep',I('info.alscifRep'))}${F('Type of Job',I('info.type',{list:n2?'jobTypesN2':'jobTypesPump'}))}${F('Job Description',I('info.desc',{list:'jobDesc'}))}
    ${F('Well / Rig',I('info.well'))}${F('Well Type',I('info.wellType',{list:'wellTypes'}))}${F('Location',I('info.location',{list:'locations'}))}${F('Contract #',I('info.contract'))}
    ${F('Shift',I('info.shift',{list:'shifts'}))}${F('Kilométrage (km)',I('info.km',{t:'number'}))}${C('c-start','Start Time')}${C('c-end','End Time')}${C('c-op','Operation Time')}</div></section>`;
-  const T=n2?[['vol','Total N2 pumped (L)'],['rate','Max N2 rate (l/min)'],['cp','Max CP (psi)'],['pt','Pumping time'],['cool','Cooldown LN2 (L)']]:[['vol','Total volume (bbl)'],['rate','Max rate (bbl/min)'],['cp','Max CP (psi)'],['pt','Pumping time'],['nf','Fluids pumped']];
+  const T=n2?[['vol','Total N2 pumped (L)'],['rate','Max N2 rate (l/min)'],['cp','Max CP (psi)'],['tcp','Test pressure (psi)'],['pt','Pumping time'],['cool','Cooldown LN2 (L)'],['ln2','Total LN2 (L)']]:[['vol','Total volume (bbl)'],['rate','Max rate (bbl/min)'],['cp','Max CP (psi)'],['tcp','Test pressure (psi)'],['pt','Pumping time'],['nf','Fluids pumped']];
   h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis les phases de pompage</span>')}<div class="tiles">${T.map(t=>`<div class="tile"><small>${t[1]}</small><b id="o-${t[0]}"></b></div>`).join('')}</div></section>`;
   const hd=['Phase','Start','Durée'].concat(n2?[]:['Fluid']).concat([n2?'N2 (l/min)':'Rate (bbl/min)','CP (psi)',n2?'Volume (L)':'Volume (bbl)','Remarks']);
   h+=`<section class="card">${H2('list',2,'Pumping log')}<div class="tw"><table class="stg"><thead><tr>${hd.map(x=>`<th>${x}</th>`).join('')}<th></th></tr></thead><tbody>`;
@@ -380,7 +381,7 @@ function renderSheetOps(){
   const pair=(a,b,c2,d)=>`<tr><td class="lb">${a}</td><td>${b}</td><td class="lb">${c2}</td><td>${d}</td></tr>`;
   let h=sheetHead(r)+'<div class="gap"></div>';
   h+=`<table class="info"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:16%"><col style="width:34%"></colgroup>`+pair('Date',fmtDate(i.date),'FSR No.',e(c.fsr))+pair('Client',e(i.client),K.unitLabel,e(i.unit))+pair('Client Rep',e(i.clientRep),'Alscif Rep',e(i.alscifRep))+pair('Type of Job',e(i.type),'Job Description',e(i.desc))+pair('Well / Rig',e(i.well),'Well Type',e(i.wellType))+pair('Location',e(i.location),'Contract #',e(i.contract))+pair('Shift',e(i.shift),'Kilométrage (km)',e(i.km))+pair('Start / End',e(c.start)+(c.end?' → '+e(c.end):''),'Operation Time',e(c.op))+`</table><div class="gap"></div>`;
-  const T=n2?[['Total N2 (L)',c.o.vol],['Max N2 rate (l/min)',c.o.rate],['Max CP (psi)',c.o.cp],['Pumping time',c.o.pt],['Cooldown LN2 (L)',c.o.cool]]:[['Total volume (bbl)',c.o.vol],['Max rate (bbl/min)',c.o.rate],['Max CP (psi)',c.o.cp],['Pumping time',c.o.pt],['Fluids',c.o.nf]];
+  const T=n2?[['Total N2 (L)',c.o.vol],['Max N2 rate (l/min)',c.o.rate],['Max CP (psi)',c.o.cp],['Test pressure (psi)',c.o.tcp],['Pumping time',c.o.pt],['Cooldown LN2 (L)',c.o.cool],['Total LN2 (L)',c.o.ln2]]:[['Total volume (bbl)',c.o.vol],['Max rate (bbl/min)',c.o.rate],['Max CP (psi)',c.o.cp],['Test pressure (psi)',c.o.tcp],['Pumping time',c.o.pt],['Fluids',c.o.nf]];
   h+=`<table class="sum"><tr>${T.map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
   const has=x=>Object.values(x).some(v=>String(v).trim()!=='');
   const st=r.stages.map((x,k)=>({x,k})).filter(o=>has(o.x));while(st.length<8)st.push({x:{},k:-1});
@@ -413,14 +414,15 @@ function compute(r){
   if(rows.length>1){let day=0,prev=null;const ts=rows.map(x=>{const t=tmin(x.time);if(prev!=null&&t<prev)day+=1440;prev=t;return t+day});
     for(let i=0;i<rows.length-1;i++){const dt=ts[i+1]-ts[i];vn2+=(num(rows[i].n2)||0)*dt;vfl+=(num(rows[i].fluid)||0)*dt}}
   vn2=+(vn2/1000).toFixed(2);vfl=+vfl.toFixed(1);
-  const mx=(ks)=>{const v=[];r.log.forEach(x=>ks.forEach(k=>{const n=num(x&&x[k]);if(n!=null)v.push(n)}));return v.length?Math.max(...v):''};
+  const isT=x=>/test/i.test((x&&x.event)||'');
+  const mx=(ks,tst)=>{const v=[];r.log.forEach(x=>{if(!!isT(x)!==!!tst&&(ks.includes('cirp')||ks.includes('whp')))return;ks.forEach(k=>{const n=num(x&&x[k]);if(n!=null)v.push(n)})});return v.length?Math.max(...v):''};
   const volV=r.fluids.map(x=>num(x.vol)).filter(v=>v!=null);
   const npt=r.problems.reduce((s,x)=>s+(num(x.dur)||0),0);
   const ct=(r.info.ctUnit||'').trim();
   let fsr='';const d=r.info.date;
   if(d&&ct){const [y,m,dd]=d.split('-');fsr=(db.hdr.fsrFmt||DEF_HDR.fsrFmt).replace(/\{DD\}/gi,dd).replace(/\{MM\}/gi,m).replace(/\{YYYY\}/gi,y).replace(/\{YY\}/gi,y.slice(2)).replace(/\{UNIT\}/gi,ct.slice(-2)).replace(/\{CT\}/gi,ct)}
   const ids=r.crew.filter(x=>String(x.id||'').trim()!=='').length;
-  return {op:op==null?'':hm(op),start,end,depth:mx(['depth']),cirp:mx(['cirp']),whp:mx(['whp']),n2:mx(['n2']),fluid:mx(['fluid']),maxP:mx(['cirp','whp']),pull:mx(['wOut']),vn2:rows.length>1?vn2:'',vfl:rows.length>1?vfl:'',weight:mx(['wIn','wOut']),
+  return {op:op==null?'':hm(op),start,end,depth:mx(['depth']),cirp:mx(['cirp']),whp:mx(['whp']),n2:mx(['n2']),fluid:mx(['fluid']),maxP:mx(['cirp','whp']),testP:mx(['cirp','whp'],true),pull:mx(['wOut']),vn2:rows.length>1?vn2:'',vfl:rows.length>1?vfl:'',weight:mx(['wIn','wOut']),
     volTotal:volV.length?+(volV.reduce((a,b)=>a+b,0).toFixed(3)):'',npt,nptTxt:npt===0?'No NPT':hm(npt),fsr,crewN:ids}}
 const um=p=>{const x=db.lists.products.find(a=>a[0]===p);return x?x[1]:''};
 const crewName=id=>{id=String(id||'').trim();if(!id)return '';const c=db.crew.find(x=>String(x.id)===id);return c?c.name:'ID inconnu'};
@@ -467,10 +469,11 @@ function renderReport(){
    ${F('Kilométrage (km)',I('info.km',{t:'number'}))}
    ${C('c-start','Start Time')}${C('c-end','End Time')}${C('c-op','Operation Time')}${C('c-depth','Total Depth (m)')}
   </div></section>`;
-  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · volume = débit × temps jusqu’à la ligne suivante</span>')}<div class="tiles">
+  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · les lignes dont l’événement contient « test » comptent comme Test pressure, pas dans les max</span>')}<div class="tiles">
    <div class="tile"><small>Max Depth (m)</small><b id="s-depth"></b></div>
    <div class="tile"><small>Max CIRP (psi)</small><b id="s-cirp"></b></div>
    <div class="tile"><small>Max WHP (psi)</small><b id="s-whp"></b></div>
+   <div class="tile"><small>Test pressure (psi)</small><b id="s-testP"></b></div>
    <div class="tile"><small>Max Volume N2 (m³)</small><b id="s-vn2"></b></div>
    <div class="tile"><small>Max Volume PPG (bbl)</small><b id="s-vfl"></b></div>
    <div class="tile"><small>Max Weight</small><b id="s-weight"></b></div></div></section>`;
@@ -498,7 +501,7 @@ function refresh(){
   const set=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
   if(c.o){if(r.kind==='n2'&&r.products&&r.products[0])r.products[0].qty=c.o.ln2;Object.keys(c.o).forEach(k=>set('o-'+k,c.o[k]));const tt=$('#o-tot');if(tt)tt.innerHTML=c.totHtml;$$('.sd').forEach(e=>e.textContent=(c.rows[e.dataset.i]||{}).dur||'');$$('.sv').forEach(e=>{const v=(c.rows[e.dataset.i]||{}).vol;e.textContent=v==null?'':v})}
   set('c-fsr',c.fsr);set('c-maxp',c.maxP);set('c-pull',c.pull);set('c-start',c.start);set('c-end',c.end);set('c-op',c.op);set('c-depth',c.depth);
-  ['depth','cirp','whp','vn2','vfl','weight'].forEach(k=>set('s-'+k,c[k]));
+  ['depth','cirp','whp','testP','vn2','vfl','weight'].forEach(k=>set('s-'+k,c[k]));
   set('c-vol',c.volTotal);set('c-crew',c.crewN);set('c-npt',c.nptTxt);
   const f=$('#fsrno');if(f)f.placeholder=c.fsr||'auto (date + CT Unit)';
   $$('.wuT').forEach(e=>e.textContent=u);
@@ -524,7 +527,7 @@ function renderSheet(){
    pair('Well / Rig',e(i.well),'Well Type',e(i.wellType))+pair('Location',e(i.location),'Contract #',e(i.contract))+
    pair('Shift',e(i.shift),'Kilométrage (km)',e(i.km))+pair('Start / End',e(c.start)+(c.end?' → '+e(c.end):''),'Operation Time',e(c.op))+
    `</table><div class="gap"></div>`;
-  h+=`<table class="sum"><tr>${[['Max Depth (m)',c.depth],['Max CIRP (psi)',c.cirp],['Max WHP (psi)',c.whp],['Max Vol. N2 (m³)',c.vn2],['Max Vol. PPG (bbl)',c.vfl],['Max Weight',c.weight]].map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
+  h+=`<table class="sum"><tr>${[['Max Depth (m)',c.depth],['Max CIRP (psi)',c.cirp],['Max WHP (psi)',c.whp],['Test Pressure (psi)',c.testP],['Max Vol. N2 (m³)',c.vn2],['Max Vol. PPG (bbl)',c.vfl],['Max Weight',c.weight]].map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
   let rows=r.log.filter(x=>x&&(x.time||hasData(x)));
   const nr=Math.max(rows.length,10);
   h+=`<table><tr><td class="sec" colspan="10">JOB LOG</td></tr><tr><th>Time</th><th>Depth (m)</th><th>CIRP (psi)</th><th>WHP (psi)</th><th>Fluid (bbl/min)</th><th>N2 (l/min)</th><th>W. In</th><th>W. Out</th><th>Fluid</th><th style="width:100%">Events / Job Details</th></tr>`;
@@ -652,7 +655,7 @@ function show(){let v=location.hash.slice(1);if(!V.includes(v))v='rapport';
 window.addEventListener('hashchange',show);
 
 /* ================= CLOUD SYNC (Supabase) ================= */
-const APP_VER='2026-12-25.2';
+const APP_VER='2026-12-29.1';
 const SB='https://ozdxyzrotbyuwckbqbnz.supabase.co',SBK='sb_publishable_bcMMfKdigCUWwHpzHEVKHA_CYUgZ7s7';
 const SK='alscif_sync_v1';
 let S=null;try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
