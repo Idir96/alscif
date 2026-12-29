@@ -247,7 +247,7 @@ const DEF_LISTS={
  fluidTypes:['TW','FG','REF','N2','TW/N2','FG/N2','REF/N2','TW/REF/N2','TW/FG/N2','FW','Brine','Diesel','Acid','Gel'],
  events:['Crew on location & safety meeting','Start rig up CT equipment','Start rig up BOP & surface lines','Perform BOP function test','Perform CT stack pressure test','Perform pressure test','Perform DFCV pressure test','Flush the tubing through the flare line','Open swab valve & start RIH','Open the well & start RIH','Start pumping N2','Start pumping TW','Start pumping foam gel','Start pumping reformat','Weight check','Weight check & continue RIH','Weight check & increase rate','Weight check & switch fluid','Tag TD','Tag TD, decrease TW, increase N2 & start POOH','Stop pumping TW','Decrease N2 rate','Stop N2','Stop CT for observations','Start POOH','CT at surface','Close swab valve & rig down','Rig down & leave location','Leave location','Waiting on client','Problem / NPT','Autre'],
  bha:['Roll-on connector','Dimple connector','DFCV','MHA','Knuckle joint','Straight bar','Jetting nozzle','Nozzle','Hydraulic disconnect','Circulating sub','Motor','Mill / Bit','Centralizer','Check valve'],
- fluids:['LN2','Treated water 2% KCl','Treated water 3% KCl','Fresh water','Gel pill','Foam gel','Foamed water','Reformat','Pre-flush / Over-flush 7.5% HCl','Flow Tek','Xylene','Diesel','Brine','Autre'],
+ fluids:['Treated water 2% KCl','Treated water 3% KCl','Fresh water','Gel pill','Foam gel','Foamed water','Reformat','Pre-flush / Over-flush 7.5% HCl','Flow Tek','Xylene','Diesel','Brine','Autre'],
  products:[['Liquid nitrogen (LN2)','L'],['KCl','KG'],['Guar gum (NWG-06)','KG'],['Foam surfactant (SFW01)','LTR'],['Foam (Rig wash)','LTR'],['HCl 15%','LTR'],['Corrosion inhibitor','LTR'],['Iron control','LTR'],['Defoamer','LTR'],['Xylene','LTR'],['Diesel','LTR']],
  equipment:['CT Unit','Fluid Pump Unit','N2 Pump Unit','N2 Transport','Water Transport (cistern)','Fresh water cistern','Reformat cistern','Flat bed 20T','Crane','Pick-up','Fire pump','Flare line','Ambulance'],
  roles:['CT Supervisor','CT Operator','N2 Operator','FP Operator','Trainee','Assistant','HSE Officer','Driver','Technician','Crane Operator'],
@@ -292,6 +292,7 @@ try{localStorage.setItem('__t','1');localStorage.removeItem('__t')}catch(e){mem=
 if(!db||!db.reports||!db.reports.length)db=seed();
 db.hdr={...DEF_HDR,...(db.hdr||{})};
 for(const k in DEF_LISTS)if(!db.lists[k])db.lists[k]=JSON.parse(JSON.stringify(DEF_LISTS[k]));
+if(Array.isArray(db.lists.fluids))db.lists.fluids=db.lists.fluids.filter(f=>f!=='LN2');
 if(!db.lists.products.some(p=>p[0]==='Liquid nitrogen (LN2)'))db.lists.products.unshift(['Liquid nitrogen (LN2)','L']);
 const R=()=>db.reports.find(r=>r.id===db.cur)||db.reports[0];
 
@@ -417,7 +418,7 @@ function compute(r){
   const isT=x=>/test/i.test((x&&x.event)||'');
   const mx=(ks,tst)=>{const v=[];r.log.forEach(x=>{if(!!isT(x)!==!!tst&&(ks.includes('cirp')||ks.includes('whp')))return;ks.forEach(k=>{const n=num(x&&x[k]);if(n!=null)v.push(n)})});return v.length?Math.max(...v):''};
   const volV=r.fluids.map(x=>num(x.vol)).filter(v=>v!=null);
-  const n2v=r.fluids.filter(x=>/^\s*(ln2|n2|nitrog|azot)/i.test(x.fluid||'')).map(x=>num(x.vol)).filter(v=>v!=null);
+  const n2v=(r.products||[]).filter(x=>/(ln2|nitrog|azot)/i.test(x.product||'')).map(x=>num(x.qty)).filter(v=>v!=null);
   const pgv_=r.fluids.filter(x=>!/^\s*(ln2|n2|nitrog|azot)/i.test(x.fluid||'')).map(x=>num(x.vol)).filter(v=>v!=null);
   const pgv=pgv_.length?+(pgv_.reduce((a,b)=>a+b,0)).toFixed(3):'';
   const n2Fl=n2v.length?+(n2v.reduce((a,b)=>a+b,0).toFixed(3)):'';
@@ -473,12 +474,12 @@ function renderReport(){
    ${F('Kilométrage (km)',I('info.km',{t:'number'}))}
    ${C('c-start','Start Time')}${C('c-end','End Time')}${C('c-op','Operation Time')}${C('c-depth','Total Depth (m)')}
   </div></section>`;
-  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · volumes N2 et liquide = somme de Fluids pumped (m³) · les lignes dont l’événement contient « test » comptent comme Test pressure, pas dans les max</span>')}<div class="tiles">
+  h+=`<section class="card">${H2('pulse',3,'Résumé automatique','<span class="hint">calculé depuis le Job Log · LN2 = quantité de Products used (cooldown inclus) · liquide = somme de Fluids pumped (m³) · les lignes dont l’événement contient « test » comptent comme Test pressure, pas dans les max</span>')}<div class="tiles">
    <div class="tile"><small>Max Depth (m)</small><b id="s-depth"></b></div>
    <div class="tile"><small>Max CIRP (psi)</small><b id="s-cirp"></b></div>
    <div class="tile"><small>Max WHP (psi)</small><b id="s-whp"></b></div>
    <div class="tile"><small>Test pressure (psi)</small><b id="s-testP"></b></div>
-   <div class="tile"><small>N2 / LN2 volume (m³)</small><b id="s-vn2"></b></div>
+   <div class="tile"><small>LN2 used (L)</small><b id="s-vn2"></b></div>
    <div class="tile"><small>Liquid volume PPG (m³)</small><b id="s-vfl"></b></div>
    <div class="tile"><small>Max Weight</small><b id="s-weight"></b></div></div></section>`;
   const lbl=['Time','Depth (m)','CIRP (psi)','WHP (psi)','Fluid (bbl/min)','N2 (l/min)','Weight In','Weight Out','Fluid Type','Event'];
@@ -531,7 +532,7 @@ function renderSheet(){
    pair('Well / Rig',e(i.well),'Well Type',e(i.wellType))+pair('Location',e(i.location),'Contract #',e(i.contract))+
    pair('Shift',e(i.shift),'Kilométrage (km)',e(i.km))+pair('Start / End',e(c.start)+(c.end?' → '+e(c.end):''),'Operation Time',e(c.op))+
    `</table><div class="gap"></div>`;
-  h+=`<table class="sum"><tr>${[['Max Depth (m)',c.depth],['Max CIRP (psi)',c.cirp],['Max WHP (psi)',c.whp],['Test Pressure (psi)',c.testP],['N2 / LN2 Vol. (m³)',c.vn2],['Liquid Vol. PPG (m³)',c.vfl],['Max Weight',c.weight]].map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
+  h+=`<table class="sum"><tr>${[['Max Depth (m)',c.depth],['Max CIRP (psi)',c.cirp],['Max WHP (psi)',c.whp],['Test Pressure (psi)',c.testP],['LN2 used (L)',c.vn2],['Liquid Vol. PPG (m³)',c.vfl],['Max Weight',c.weight]].map(x=>`<td>${x[0]}<b>${e(x[1])}</b></td>`).join('')}</tr></table><div class="gap"></div>`;
   let rows=r.log.filter(x=>x&&(x.time||hasData(x)));
   const nr=Math.max(rows.length,10);
   h+=`<table><tr><td class="sec" colspan="10">JOB LOG</td></tr><tr><th>Time</th><th>Depth (m)</th><th>CIRP (psi)</th><th>WHP (psi)</th><th>Fluid (bbl/min)</th><th>N2 (l/min)</th><th>W. In</th><th>W. Out</th><th>Fluid</th><th style="width:100%">Events / Job Details</th></tr>`;
@@ -659,7 +660,7 @@ function show(){let v=location.hash.slice(1);if(!V.includes(v))v='rapport';
 window.addEventListener('hashchange',show);
 
 /* ================= CLOUD SYNC (Supabase) ================= */
-const APP_VER='2026-12-29.4';
+const APP_VER='2026-12-29.5';
 const SB='https://ozdxyzrotbyuwckbqbnz.supabase.co',SBK='sb_publishable_bcMMfKdigCUWwHpzHEVKHA_CYUgZ7s7';
 const SK='alscif_sync_v1';
 let S=null;try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
